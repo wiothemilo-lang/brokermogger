@@ -82,12 +82,32 @@ export function BrokerBatchTable({
   };
 
   const toggleAll = () => {
-    if (allSelected) {
-      setSelectedIds([]);
-      return;
-    }
-    setSelectedIds(selectableItems.slice(0, maxBatchSize).map((item) => item.id));
+    setSelectedIds((prev) => {
+      const active = prev
+        .filter((item) => selectableIdSet.has(item))
+        .slice(0, maxBatchSize);
+      if (
+        selectableItems.length > 0 &&
+        active.length === Math.min(selectableItems.length, maxBatchSize)
+      ) {
+        return [];
+      }
+      const activeSet = new Set(active);
+      const remaining = maxBatchSize - active.length;
+      return [
+        ...active,
+        ...selectableItems
+          .filter((item) => !activeSet.has(item.id))
+          .slice(0, remaining)
+          .map((item) => item.id),
+      ];
+    });
   };
+
+  const selectAllLabel =
+    selectableItems.length > maxBatchSize
+      ? `Select up to ${maxBatchSize} ${maxBatchSize === 1 ? "broker" : "brokers"} on this page`
+      : "Select all brokers on this page";
 
   const batchHref =
     requestType && selectedOnPage.length > 0
@@ -140,7 +160,7 @@ export function BrokerBatchTable({
               <TableHead className="w-10">
                 <input
                   type="checkbox"
-                  aria-label="Select all brokers on this page"
+                  aria-label={selectAllLabel}
                   checked={allSelected}
                   onChange={toggleAll}
                   className="size-4 cursor-pointer"

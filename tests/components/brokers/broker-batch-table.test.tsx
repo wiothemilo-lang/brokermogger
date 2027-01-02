@@ -44,7 +44,9 @@ describe("BrokerBatchTable", () => {
     );
 
     // Fill the batch limit on page 1
-    fireEvent.click(screen.getByLabelText("Select all brokers on this page"));
+    fireEvent.click(
+      screen.getByLabelText(`Select up to ${batchCap} brokers on this page`)
+    );
     expect(
       screen.getByText(`${batchCap} brokers selected (max ${batchCap} per batch).`)
     ).toBeTruthy();
@@ -143,5 +145,52 @@ describe("BrokerBatchTable", () => {
     expect(
       (screen.getByLabelText("Select default Broker 2") as HTMLInputElement).disabled
     ).toBe(true);
+    expect(screen.getByLabelText("Select up to 1 broker on this page")).toBeTruthy();
+  });
+
+  it("preserves existing selections when filling up to a capped header select-all", () => {
+    const items = [makeBroker(1, "cap"), makeBroker(2, "cap"), makeBroker(3, "cap")];
+
+    render(
+      <BrokerBatchTable
+        items={items}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
+        maxSelection={2}
+      />
+    );
+
+    const thirdCheckbox = screen.getByLabelText(
+      "Select cap Broker 3"
+    ) as HTMLInputElement;
+    fireEvent.click(thirdCheckbox);
+    expect(thirdCheckbox.checked).toBe(true);
+
+    const headerCheckbox = screen.getByLabelText(
+      "Select up to 2 brokers on this page"
+    ) as HTMLInputElement;
+    fireEvent.click(headerCheckbox);
+
+    expect(headerCheckbox.checked).toBe(true);
+    expect(thirdCheckbox.checked).toBe(true);
+    expect(
+      (screen.getByLabelText("Select cap Broker 1") as HTMLInputElement).checked
+    ).toBe(true);
+    expect(
+      (screen.getByLabelText("Select cap Broker 2") as HTMLInputElement).disabled
+    ).toBe(true);
+
+    const prepareLink = screen.getByRole("link", {
+      name: "Prepare 2 requests",
+    }) as HTMLAnchorElement;
+    expect(prepareLink.getAttribute("href")).toBe(
+      `/requests/new?type=ACCESS&brokers=${encodeURIComponent("cap-broker-3,cap-broker-1")}`
+    );
+
+    // Clicking the header checkbox again clears the selection
+    fireEvent.click(headerCheckbox);
+    expect(headerCheckbox.checked).toBe(false);
+    expect(thirdCheckbox.checked).toBe(false);
   });
 });
