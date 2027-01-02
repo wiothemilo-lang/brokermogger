@@ -55,8 +55,8 @@ export function BrokerBatchTable({
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const maxBatchSize = Number.isInteger(maxSelection)
-    ? Math.max(1, Math.min(maxSelection, MAX_BROKERS_PER_WORKFLOW))
+  const maxBatchSize = Number.isFinite(maxSelection)
+    ? Math.max(1, Math.min(Math.floor(maxSelection), MAX_BROKERS_PER_WORKFLOW))
     : MAX_BROKERS_PER_WORKFLOW;
   const selectableItems =
     !reviewing && requestType ? items.filter((b) => b.selectable) : [];
@@ -68,6 +68,7 @@ export function BrokerBatchTable({
   const allSelected =
     selectableItems.length > 0 &&
     selectedOnPage.length === Math.min(selectableItems.length, maxBatchSize);
+  const partiallySelected = selectedOnPage.length > 0 && !allSelected;
 
   const toggleOne = (id: string) => {
     if (!selectableIdSet.has(id)) return;
@@ -160,6 +161,9 @@ export function BrokerBatchTable({
               <TableHead className="w-10">
                 <input
                   type="checkbox"
+                  ref={(input) => {
+                    if (input) input.indeterminate = partiallySelected;
+                  }}
                   aria-label={selectAllLabel}
                   checked={allSelected}
                   onChange={toggleAll}

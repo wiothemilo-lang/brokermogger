@@ -137,6 +137,32 @@ describe("BrokerBatchTable", () => {
         reviewing={false}
         requestType="ACCESS"
         workflowPath="/requests/new?type=ACCESS"
+        maxSelection={1.9}
+      />
+    );
+
+    expect(screen.getByText("1 broker selected (max 1 per batch).")).toBeTruthy();
+
+    rerender(
+      <BrokerBatchTable
+        items={items}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
+        maxSelection={Number.NaN}
+      />
+    );
+
+    expect(
+      screen.getByText(`1 broker selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`)
+    ).toBeTruthy();
+
+    rerender(
+      <BrokerBatchTable
+        items={items}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
         maxSelection={0}
       />
     );
@@ -170,8 +196,11 @@ describe("BrokerBatchTable", () => {
     const headerCheckbox = screen.getByLabelText(
       "Select up to 2 brokers on this page"
     ) as HTMLInputElement;
+    expect(headerCheckbox.indeterminate).toBe(true);
+    expect(headerCheckbox.checked).toBe(false);
     fireEvent.click(headerCheckbox);
 
+    expect(headerCheckbox.indeterminate).toBe(false);
     expect(headerCheckbox.checked).toBe(true);
     expect(thirdCheckbox.checked).toBe(true);
     expect(
