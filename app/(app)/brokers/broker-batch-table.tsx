@@ -45,28 +45,38 @@ export function BrokerBatchTable({
   reviewing,
   requestType,
   workflowPath,
+  maxSelection = MAX_BROKERS_PER_WORKFLOW,
 }: {
   items: BrokerDirectoryRow[];
   reviewing: boolean;
   requestType: RequestType | null;
   workflowPath: string;
+  maxSelection?: number;
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  const maxBatchSize = Number.isInteger(maxSelection)
+    ? Math.max(1, Math.min(maxSelection, MAX_BROKERS_PER_WORKFLOW))
+    : MAX_BROKERS_PER_WORKFLOW;
   const selectableItems =
     !reviewing && requestType ? items.filter((b) => b.selectable) : [];
   const selectableIdSet = new Set(selectableItems.map((item) => item.id));
-  const selectedOnPage = selectedIds.filter((id) => selectableIdSet.has(id));
+  const selectedOnPage = selectedIds
+    .filter((id) => selectableIdSet.has(id))
+    .slice(0, maxBatchSize);
+  const selectedOnPageSet = new Set(selectedOnPage);
   const allSelected =
     selectableItems.length > 0 &&
-    selectedOnPage.length === Math.min(selectableItems.length, MAX_BROKERS_PER_WORKFLOW);
+    selectedOnPage.length === Math.min(selectableItems.length, maxBatchSize);
 
   const toggleOne = (id: string) => {
     if (!selectableIdSet.has(id)) return;
     setSelectedIds((prev) => {
-      const active = prev.filter((item) => selectableIdSet.has(item));
+      const active = prev
+        .filter((item) => selectableIdSet.has(item))
+        .slice(0, maxBatchSize);
       if (active.includes(id)) return active.filter((item) => item !== id);
-      if (active.length >= MAX_BROKERS_PER_WORKFLOW) return active;
+      if (active.length >= maxBatchSize) return active;
       return [...active, id];
     });
   };
@@ -76,9 +86,7 @@ export function BrokerBatchTable({
       setSelectedIds([]);
       return;
     }
-    setSelectedIds(
-      selectableItems.slice(0, MAX_BROKERS_PER_WORKFLOW).map((item) => item.id)
-    );
+    setSelectedIds(selectableItems.slice(0, maxBatchSize).map((item) => item.id));
   };
 
   const batchHref =
@@ -98,8 +106,8 @@ export function BrokerBatchTable({
         >
           <p className="text-muted-foreground" aria-live="polite">
             {selectedOnPage.length === 0
-              ? `Select up to ${MAX_BROKERS_PER_WORKFLOW} brokers to prepare requests together.`
-              : `${selectedOnPage.length} ${selectedOnPage.length === 1 ? "broker" : "brokers"} selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`}
+              ? `Select up to ${maxBatchSize} ${maxBatchSize === 1 ? "broker" : "brokers"} to prepare requests together.`
+              : `${selectedOnPage.length} ${selectedOnPage.length === 1 ? "broker" : "brokers"} selected (max ${maxBatchSize} per batch).`}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {selectedOnPage.length > 0 ? (
@@ -151,8 +159,8 @@ export function BrokerBatchTable({
             const aliases = broker.tradingNames.filter(
               (name) => name.toLowerCase() !== broker.legalName.toLowerCase()
             );
-            const checked = selectedOnPage.includes(broker.id);
-            const atLimit = !checked && selectedOnPage.length >= MAX_BROKERS_PER_WORKFLOW;
+            const checked = selectedOnPageSet.has(broker.id);
+            const atLimit = !checked && selectedOnPage.length >= maxBatchSize;
 
             return (
               <TableRow key={broker.id}>

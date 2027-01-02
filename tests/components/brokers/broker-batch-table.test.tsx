@@ -25,10 +25,13 @@ function makeBroker(index: number, prefix = "page1"): BrokerDirectoryRow {
 
 describe("BrokerBatchTable", () => {
   it("reconciles hidden selections when filters or pagination change so stale IDs never consume batch capacity", () => {
-    const page1 = Array.from({ length: MAX_BROKERS_PER_WORKFLOW }, (_, i) =>
+    const batchCap = 2;
+    const page1 = Array.from({ length: batchCap + 1 }, (_, i) =>
       makeBroker(i + 1, "page1")
     );
-    const page2 = Array.from({ length: 3 }, (_, i) => makeBroker(i + 1, "page2"));
+    const page2 = Array.from({ length: batchCap + 1 }, (_, i) =>
+      makeBroker(i + 1, "page2")
+    );
 
     const { rerender } = render(
       <BrokerBatchTable
@@ -36,21 +39,65 @@ describe("BrokerBatchTable", () => {
         reviewing={false}
         requestType="ACCESS"
         workflowPath="/requests/new?type=ACCESS"
+        maxSelection={batchCap}
       />
     );
 
     // Fill the batch limit on page 1
     fireEvent.click(screen.getByLabelText("Select all brokers on this page"));
     expect(
-      screen.getByText(
-        `${MAX_BROKERS_PER_WORKFLOW} brokers selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`
-      )
+      screen.getByText(`${batchCap} brokers selected (max ${batchCap} per batch).`)
     ).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Select page1 Broker 3") as HTMLInputElement).disabled
+    ).toBe(true);
 
     // Filter or paginate to a disjoint set of rows without unmounting
     rerender(
       <BrokerBatchTable
         items={page2}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
+        maxSelection={batchCap}
+      />
+    );
+
+    expect(
+      screen.getByText(`Select up to ${batchCap} brokers to prepare requests together.`)
+    ).toBeTruthy();
+
+    // Selecting a broker on page 2 must succeed (not blocked by hidden page 1 IDs)
+    const firstPage2Checkbox = screen.getByLabelText(
+      "Select page2 Broker 1"
+    ) as HTMLInputElement;
+    expect(firstPage2Checkbox.disabled).toBe(false);
+    fireEvent.click(firstPage2Checkbox);
+    expect(firstPage2Checkbox.checked).toBe(true);
+    expect(
+      screen.getByText(`1 broker selected (max ${batchCap} per batch).`)
+    ).toBeTruthy();
+
+    // Selecting a second broker on page 2 reaches the batch cap and disables the rest
+    const secondPage2Checkbox = screen.getByLabelText(
+      "Select page2 Broker 2"
+    ) as HTMLInputElement;
+    fireEvent.click(secondPage2Checkbox);
+    expect(secondPage2Checkbox.checked).toBe(true);
+    expect(
+      screen.getByText(`${batchCap} brokers selected (max ${batchCap} per batch).`)
+    ).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Select page2 Broker 3") as HTMLInputElement).disabled
+    ).toBe(true);
+  });
+
+  it("defaults to MAX_BROKERS_PER_WORKFLOW and clamps out-of-range limits", () => {
+    const items = [makeBroker(1, "default"), makeBroker(2, "default")];
+
+    const { rerender } = render(
+      <BrokerBatchTable
+        items={items}
         reviewing={false}
         requestType="ACCESS"
         workflowPath="/requests/new?type=ACCESS"
@@ -63,25 +110,38 @@ describe("BrokerBatchTable", () => {
       )
     ).toBeTruthy();
 
-    // Selecting a broker on page 2 must succeed (not blocked by hidden page 1 IDs)
-    const firstPage2Checkbox = screen.getByLabelText(
-      "Select page2 Broker 1"
-    ) as HTMLInputElement;
-    expect(firstPage2Checkbox.disabled).toBe(false);
-    fireEvent.click(firstPage2Checkbox);
-    expect(firstPage2Checkbox.checked).toBe(true);
+    fireEvent.click(screen.getByLabelText("Select default Broker 1"));
     expect(
       screen.getByText(`1 broker selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`)
     ).toBeTruthy();
 
-    // Selecting a second broker on page 2 also succeeds
-    const secondPage2Checkbox = screen.getByLabelText(
-      "Select page2 Broker 2"
-    ) as HTMLInputElement;
-    fireEvent.click(secondPage2Checkbox);
-    expect(secondPage2Checkbox.checked).toBe(true);
+    rerender(
+      <BrokerBatchTable
+        items={items}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
+        maxSelection={MAX_BROKERS_PER_WORKFLOW + 500}
+      />
+    );
+
     expect(
-      screen.getByText(`2 brokers selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`)
+      screen.getByText(`1 broker selected (max ${MAX_BROKERS_PER_WORKFLOW} per batch).`)
     ).toBeTruthy();
-  }, 15_000);
+
+    rerender(
+      <BrokerBatchTable
+        items={items}
+        reviewing={false}
+        requestType="ACCESS"
+        workflowPath="/requests/new?type=ACCESS"
+        maxSelection={0}
+      />
+    );
+
+    expect(screen.getByText("1 broker selected (max 1 per batch).")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Select default Broker 2") as HTMLInputElement).disabled
+    ).toBe(true);
+  });
 });
