@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { addCalendarDays } from "@/lib/format/calendar";
+import { dateInTimeZone } from "@/lib/format/datetime";
 import {
   requestReport,
   renderReportForJob,
@@ -29,13 +31,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   clearMemoryStorage();
 });
-const input = () => ({
-  profileId: null,
-  dateFrom: "2026-01-01",
-  dateTo: "2026-12-31",
-  format: "JSON",
-  submissionKey: randomUUID(),
-});
+const input = () => {
+  const today = dateInTimeZone(new Date(), "UTC");
+  return {
+    profileId: null,
+    dateFrom: addCalendarDays(today, -1),
+    dateTo: addCalendarDays(today, 1),
+    format: "JSON",
+    submissionKey: randomUUID(),
+  };
+};
 async function claim() {
   const [job] = await claimDueJobs("report-test", 1);
   expect(job?.type).toBe("GENERATE_REPORT");
@@ -213,7 +218,7 @@ describe("private, complete and recoverable reports", () => {
         channel: "EMAIL",
         status: "CLOSED",
         legalBasisText: "Historic",
-        createdAt: new Date("2026-05-01"),
+        createdAt: f.request.createdAt,
       })),
     });
     const report = await requestReport(f.actor, input());
