@@ -1,0 +1,14 @@
+# Keep LF line endings across platforms so Prettier (`npm run format:check`)
+# and shell scripts work identically on Windows, macOS and Linux regardless of
+# global core.autocrlf settings.
+* text=auto eol=lf
+
+*.gif binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.pdf binary
+*.png binary
+*.ttf binary
+*.webp binary
+*.woff2 binary
